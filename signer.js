@@ -119,7 +119,8 @@ async function pairView(token, device) {
       if (!r.ok) throw new Error(/pairing is closed/i.test(r.error || '') ? CLOSED : (r.error || 'il Mac ha detto no'));
       localStorage.setItem('maiaos.cred', id); S.grant = null; S.next = null; await idbSet('session', null);
       history.replaceState(null, '', location.pathname);
-      out.innerHTML = '<div class="ok">Collegato.</div><div>Da ora ogni ordine dall\'app si conferma qui, con Face ID ogni 30 minuti.</div>';
+      go.hidden = true;
+      out.innerHTML = `<div class="ok">Collegato.</div><div class="code">${esc(code)}</div><div>Il Mac ha accettato la chiave con questo codice. Da ora ogni ordine dall'app si conferma qui, con Face ID ogni 30 minuti.</div>`;
       const b = document.createElement('button'); b.className = 'ghost'; b.textContent = 'Torna all\'app'; b.onclick = () => goBack(APP + '#os'); out.appendChild(b);
     } catch (e) { out.innerHTML = `<span class="err">${esc(e.message || e)}</span>`; go.disabled = false; }
   };
@@ -157,6 +158,7 @@ async function orderView(o, back) {
       else if (!r.ok) { if (/grant|unlock|sblocc|key|passkey/i.test(r.error || '')) { S.grant = null; await idbSet('session', null); } throw new Error(r.error || 'il Mac ha rifiutato'); }
       else {
         const txt = r.out && (r.out.text || r.out.label || r.out.name || r.out.pressed);
+        ok.hidden = true;   // done: nothing left to tap twice
         out.innerHTML = `<div class="ok">Fatto.</div>${txt && o.op !== 'session.send' ? `<div class="card text">${esc(String(txt).slice(0, 4000))}</div>` : ''}${r.shot ? `<img class="shot" src="${API}shot?id=${esc(o.id)}" alt="La finestra del Mac">` : ''}`;
       }
       const b = document.createElement('button'); b.className = 'ghost'; b.textContent = 'Torna all\'app'; b.onclick = () => goBack(back); out.appendChild(b);
@@ -165,6 +167,8 @@ async function orderView(o, back) {
 }
 
 // ---------------------------------------------------------------- start
+// A new order or invitation can arrive in a tab already open (a reused tab): start again from it, with nothing of the last one.
+window.addEventListener('hashchange', () => { if (location.hash.length > 1) location.reload(); });
 (async () => {
   await restore(); prep().catch(() => {});
   const h = new URLSearchParams(location.hash.slice(1));
