@@ -13,6 +13,7 @@ const unb64u = s => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const cred = () => localStorage.getItem('maiaos.cred') || '';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const CLOSED = 'Il collegamento è chiuso sul Mac, per ora: il Mac non accetta telefoni finché questa pagina non passa a un account che nessun server può toccare (oggi due accessi sul server di Maia potrebbero cambiarla). Serve un tuo accesso a GitHub: il link te lo dà il desk. Se vuoi collegarlo subito lo stesso, di\' al desk «collega comunque».';
 const HIDDEN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F​-‏‪-‮⁠-⁩﻿]/;
 
 // ---------------------------------------------------------------- the server, as a carrier (no cookie: it cannot vouch for anything)
@@ -95,6 +96,7 @@ async function pairView(token, device) {
   const go = document.getElementById('go'), out = document.getElementById('out');
   let st = null;
   try { st = (await call('pair/start', {token})).j; } catch (_) {}
+  if (st && st.closed) { go.hidden = true; out.innerHTML = `<span class="err">${esc(CLOSED)}</span>`; return; }
   if (!st || !st.challenge) { out.innerHTML = '<span class="err">Questo invito è scaduto o già usato: torna all\'app e tocca di nuovo «Collega».</span>'; return; }
   go.disabled = false;
   go.onclick = async () => {
@@ -114,7 +116,7 @@ async function pairView(token, device) {
       out.innerHTML = `<div class="code">${esc(code)}</div><div>Sul Mac compare «Pair a phone». Premi <b>Allow once</b> solo se mostra questo stesso codice. Aspetto…</div>`;
       const r = await waitResult(j.id, 130000);
       if (!r) throw new Error('il Mac non ha risposto in 2 minuti (MAIA OS è aperto e acceso?)');
-      if (!r.ok) throw new Error(r.error || 'il Mac ha detto no');
+      if (!r.ok) throw new Error(/pairing is closed/i.test(r.error || '') ? CLOSED : (r.error || 'il Mac ha detto no'));
       localStorage.setItem('maiaos.cred', id); S.grant = null; S.next = null; await idbSet('session', null);
       history.replaceState(null, '', location.pathname);
       out.innerHTML = '<div class="ok">Collegato.</div><div>Da ora ogni ordine dall\'app si conferma qui, con Face ID ogni 30 minuti.</div>';
